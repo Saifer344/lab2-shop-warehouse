@@ -6,18 +6,18 @@
 class GiftDiscount : public Discount {
 private:
     OrderItem giftItem_;
-    bool applied_;
 
 public:
     explicit GiftDiscount(const OrderItem& gift)
-        : giftItem_(gift), applied_(false) {}
+        : giftItem_(gift) {}
 
     string apply(Order& order) override {
-        if (applied_) {
-            return "Gift already added, skipped";
+        for (const auto& g : order.getGiftItems()) {
+            if (g.getProductId() == giftItem_.getProductId()) {
+                return "Gift already present, skipped";
+            }
         }
         order.addGiftItem(giftItem_);
-        applied_ = true;
         return "Gift added: " + giftItem_.getName();
     }
 
@@ -26,8 +26,6 @@ public:
     }
 
     unique_ptr<Discount> clone() const override {
-        auto copy = make_unique<GiftDiscount>(giftItem_);
-        copy->applied_ = applied_;
-        return copy;
+        return make_unique<GiftDiscount>(giftItem_);
     }
 };

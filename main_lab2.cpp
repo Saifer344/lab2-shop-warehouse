@@ -127,6 +127,26 @@ int main() {
         DeliveryProxy proxyPickup(move(pickup));
         Price pickupCost = proxyPickup.getCost(heavyOrder);
         cout << "Heavy order pickup cost: " << pickupCost.getValue() << endl;
+
+        cout << "Cache key check: same weight, different goods sum -> CACHE HIT" << endl;
+        Order& lightA = manager.createOrder("CacheA");
+        lightA.addItem(OrderItem(
+            phone->getId(), phone->getName(),
+            phone->getPrice(), phone->getWeight(),
+            Quantity(1)));
+        Order& lightB = manager.createOrder("CacheB");
+        lightB.addItem(OrderItem(
+            phone->getId(), phone->getName(),
+            Price(1), phone->getWeight(),
+            Quantity(1)));
+        auto courierCache = make_unique<CourierDelivery>();
+        DeliveryProxy proxyCache(move(courierCache));
+        Price cA = proxyCache.getCost(lightA);
+        Price cB = proxyCache.getCost(lightB);
+        cout << "Order A total goods " << lightA.getGoodsTotal().getValue()
+             << " cost " << cA.getValue() << endl;
+        cout << "Order B total goods " << lightB.getGoodsTotal().getValue()
+             << " cost " << cB.getValue() << " (same weight -> cache)" << endl;
         cout << endl;
 
         cout << "SCENARIO 3: Four discount strategies" << endl;
@@ -156,16 +176,35 @@ int main() {
         order2.show();
         cout << endl;
 
-        cout << "SCENARIO 4: Pay / re-pay / cancel / active limit" << endl;
+        cout << "SCENARIO 4: Pay / re-pay / cancel / active limit / price snapshot" << endl;
 
         order1.pay();
+        int paidTotal = order1.getTotal().getValue();
+        cout << "Paid total before catalog change: " << paidTotal << endl;
+
         try {
             order1.pay();
         } catch (const exception& e) {
             cout << "Second pay blocked: " << e.what() << endl;
         }
 
+        phone->setPrice(Price(1));
+        cout << "Catalog phone price changed to 1" << endl;
+        cout << "Paid order total after catalog change: " << order1.getTotal().getValue()
+             << " (must stay " << paidTotal << ")" << endl;
+
         order2.pay();
+        size_t giftsAfterPay = order2.getGiftItems().size();
+        int cashbackAfterPay = order2.getCashback().getValue();
+        try {
+            order2.pay();
+        } catch (const exception& e) {
+            cout << "Second pay on order2 blocked: " << e.what() << endl;
+        }
+        cout << "Gifts after second pay attempt: " << order2.getGiftItems().size()
+             << " (was " << giftsAfterPay << ")" << endl;
+        cout << "Cashback after second pay attempt: " << order2.getCashback().getValue()
+             << " (was " << cashbackAfterPay << ")" << endl;
 
         manager.showStatistics();
         cout << endl;
